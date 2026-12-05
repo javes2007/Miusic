@@ -1,0 +1,229 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidInstrument(inst) {
+      return inst in ['PIANO', 'BASS', 'GUITAR', 'ACCORDION', 'DRUMS', 'CONGAS'];
+    }
+
+    function isValidSongCategory(cat) {
+      return cat in ['PERSONAL', 'CRISTIANA', 'ANALIZADA', 'ACADEMIA'];
+    }
+
+    function isValidPracticeMode(mode) {
+      return mode in [
+        'PIANO_VIRTUAL',
+        'INSTRUMENTO_REAL',
+        'NOTAS_DESCENDENTES',
+        'ANALIZADOR',
+        'ACORDES_BAJOS',
+        'CRISTIANA',
+        'OTROS_INSTRUMENTOS'
+      ];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+             data.level is int && data.level >= 1 && data.level <= 500 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
+             data.totalNotesHit is int && data.totalNotesHit >= 0 && data.totalNotesHit <= 100000000 &&
+             (data.bestAccuracy is float || data.bestAccuracy is int) && data.bestAccuracy >= 0 && data.bestAccuracy <= 100 &&
+             isValidInstrument(data.preferredInstrument) &&
+             data.badges is list && data.badges.size() <= 50 &&
+             (data.badges.size() == 0 || (data.badges[0] is string && data.badges[0].size() <= 60)) &&
+             data.dailyGoalMinutes is int && data.dailyGoalMinutes >= 5 && data.dailyGoalMinutes <= 300 &&
+             data.todayMinutes is int && data.todayMinutes >= 0 && data.todayMinutes <= 1440;
+    }
+
+    function isValidSavedSong(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.artist is string && data.artist.size() <= 80 &&
+             isValidSongCategory(data.category) &&
+             isValidInstrument(data.instrument) &&
+             data.bpm is int && data.bpm >= 30 && data.bpm <= 260 &&
+             data.keySignature is string && data.keySignature.size() >= 1 && data.keySignature.size() <= 24 &&
+             data.confidenceSummary is string && data.confidenceSummary.size() <= 200 &&
+             data.chords is list && data.chords.size() <= 64 &&
+             (data.chords.size() == 0 || (data.chords[0] is string && data.chords[0].size() <= 30)) &&
+             data.notes is list && data.notes.size() <= 500 &&
+             (data.notes.size() == 0 || data.notes[0] is map) &&
+             data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 1000000;
+    }
+
+    function isValidPracticeSession(data, userId) {
+      return data.userId == userId &&
+             data.songTitle is string && data.songTitle.size() >= 1 && data.songTitle.size() <= 120 &&
+             isValidPracticeMode(data.mode) &&
+             isValidInstrument(data.instrument) &&
+             data.score is int && data.score >= 0 && data.score <= 1000000 &&
+             (data.accuracy is float || data.accuracy is int) && data.accuracy >= 0 && data.accuracy <= 100 &&
+             data.maxStreak is int && data.maxStreak >= 0 && data.maxStreak <= 100000 &&
+             data.correctNotes is int && data.correctNotes >= 0 && data.correctNotes <= 100000 &&
+             data.missedNotes is int && data.missedNotes >= 0 && data.missedNotes <= 100000 &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+             data.xpEarned is int && data.xpEarned >= 0 && data.xpEarned <= 50000;
+    }
+
+    function isValidDailyChallenge(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.targetCount is int && data.targetCount >= 1 && data.targetCount <= 10000 &&
+             data.currentCount is int && data.currentCount >= 0 && data.currentCount <= 10000 &&
+             data.xpReward is int && data.xpReward >= 1 && data.xpReward <= 10000 &&
+             data.completed is bool &&
+             data.dateKey is string && data.dateKey.size() >= 1 && data.dateKey.size() <= 20;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'xp', 'level', 'streakDays',
+                         'totalNotesHit', 'bestAccuracy', 'preferredInstrument',
+                         'badges', 'dailyGoalMinutes', 'todayMinutes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'xp', 'level', 'streakDays',
+                         'totalNotesHit', 'bestAccuracy', 'preferredInstrument',
+                         'badges', 'dailyGoalMinutes', 'todayMinutes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'xp', 'level', 'streakDays',
+                         'totalNotesHit', 'bestAccuracy', 'preferredInstrument',
+                         'badges', 'dailyGoalMinutes', 'todayMinutes', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /songs/{songId} {
+        allow get: if isOwner(userId) && isValidId(songId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(songId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'artist', 'category', 'instrument',
+                           'bpm', 'keySignature', 'confidenceSummary', 'chords',
+                           'notes', 'bestScore', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'artist', 'category', 'instrument',
+                           'bpm', 'keySignature', 'confidenceSummary', 'chords',
+                           'notes', 'bestScore', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidSavedSong(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(songId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidSavedSong(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'artist', 'category', 'instrument', 'bpm',
+                           'keySignature', 'confidenceSummary', 'chords', 'notes',
+                           'bestScore', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(songId);
+      }
+
+      match /sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'songTitle', 'mode', 'instrument', 'score',
+                           'accuracy', 'maxStreak', 'correctNotes', 'missedNotes',
+                           'durationSeconds', 'xpEarned', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'songTitle', 'mode', 'instrument', 'score',
+                           'accuracy', 'maxStreak', 'correctNotes', 'missedNotes',
+                           'durationSeconds', 'xpEarned', 'createdAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidPracticeSession(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /challenges/{challengeId} {
+        allow get: if isOwner(userId) && isValidId(challengeId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(challengeId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'title', 'targetCount', 'currentCount',
+                           'xpReward', 'completed', 'dateKey', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'targetCount', 'currentCount',
+                           'xpReward', 'completed', 'dateKey', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidDailyChallenge(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(challengeId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidDailyChallenge(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'currentCount', 'completed', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(challengeId);
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Armonía",
+  "description": "Academia musical interactiva y gamificada con reconocimiento polifónico por micrófono, piano virtual, analizador de canciones, tutor IA y música cristiana.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil del estudiante, progreso gamificado, nivel, experiencia y metas diarias.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID del usuario autenticado." },
+        "displayName": { "type": "string", "description": "Nombre visible del músico." },
+        "xp": { "type": "integer", "description": "Puntos de experiencia acumulados." },
+        "level": { "type": "integer", "description": "Nivel actual en la academia." },
+        "streakDays": { "type": "integer", "description": "Días consecutivos de práctica." },
+        "totalNotesHit": { "type": "integer", "description": "Total de notas acertadas." },
+        "bestAccuracy": { "type": "number", "description": "Mejor porcentaje de precisión." },
+        "preferredInstrument": {
+          "type": "string",
+          "enum": ["PIANO", "BASS", "GUITAR", "ACCORDION", "DRUMS", "CONGAS"],
+          "description": "Instrumento principal seleccionado."
+        },
+        "badges": { "type": "array", "description": "Lista de medallas desbloqueadas." },
+        "dailyGoalMinutes": { "type": "integer", "description": "Meta diaria de estudio en minutos." },
+        "todayMinutes": { "type": "integer", "description": "Minutos practicados hoy." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp() al crear." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp() al actualizar." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "xp",
+        "level",
+        "streakDays",
+        "totalNotesHit",
+        "bestAccuracy",
+        "preferredInstrument",
+        "badges",
+        "dailyGoalMinutes",
+        "todayMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedSong": {
+      "title": "SavedSong",
+      "description": "Canción guardada, analizada, editada o de repertorio cristiano propio.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "artist": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": ["PERSONAL", "CRISTIANA", "ANALIZADA", "ACADEMIA"]
+        },
+        "instrument": {
+          "type": "string",
+          "enum": ["PIANO", "BASS", "GUITAR", "ACCORDION", "DRUMS", "CONGAS"]
+        },
+        "bpm": { "type": "integer" },
+        "keySignature": { "type": "string" },
+        "confidenceSummary": { "type": "string" },
+        "chords": { "type": "array" },
+        "notes": { "type": "array" },
+        "bestScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "artist",
+        "category",
+        "instrument",
+        "bpm",
+        "keySignature",
+        "confidenceSummary",
+        "chords",
+        "notes",
+        "bestScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PracticeSession": {
+      "title": "PracticeSession",
+      "description": "Registro de sesión de práctica o evaluación musical.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "songTitle": { "type": "string" },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "PIANO_VIRTUAL",
+            "INSTRUMENTO_REAL",
+            "NOTAS_DESCENDENTES",
+            "ANALIZADOR",
+            "ACORDES_BAJOS",
+            "CRISTIANA",
+            "OTROS_INSTRUMENTOS"
+          ]
+        },
+        "instrument": {
+          "type": "string",
+          "enum": ["PIANO", "BASS", "GUITAR", "ACCORDION", "DRUMS", "CONGAS"]
+        },
+        "score": { "type": "integer" },
+        "accuracy": { "type": "number" },
+        "maxStreak": { "type": "integer" },
+        "correctNotes": { "type": "integer" },
+        "missedNotes": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "songTitle",
+        "mode",
+        "instrument",
+        "score",
+        "accuracy",
+        "maxStreak",
+        "correctNotes",
+        "missedNotes",
+        "durationSeconds",
+        "xpEarned",
+        "createdAt"
+      ]
+    },
+    "DailyChallenge": {
+      "title": "DailyChallenge",
+      "description": "Reto diario gamificado y su progreso actual.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "targetCount": { "type": "integer" },
+        "currentCount": { "type": "integer" },
+        "xpReward": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "dateKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "title",
+        "targetCount",
+        "currentCount",
+        "xpReward",
+        "completed",
+        "dateKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil y progreso gamificado por usuario."
+    },
+    "/users/{userId}/songs/{songId}": {
+      "schema": { "$ref": "#/entities/SavedSong" },
+      "description": "Repertorio guardado, analizado y canciones cristianas del usuario."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/PracticeSession" },
+      "description": "Historial de prácticas y evaluaciones del usuario."
+    },
+    "/users/{userId}/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/DailyChallenge" },
+      "description": "Retos diarios del usuario."
+    }
+  }
+}
